@@ -91,3 +91,64 @@ Diagrama del flujo seguido para la solicitud «Add input validation to the POST 
 - La planificación (etapa 5) ocurrió dentro del razonamiento, sin plan escrito ni subagentes.
 - La reflexión (etapa 9) consistió en comprobar que el fallo de `format:check` no venía de los cambios; no hubo reintento de código.
 - Que los 7 archivos con fallo de formato fueran preexistentes se dedujo de `git status`; `format:check` no se ejecutó antes de editar.
+
+## Modelo general del agente
+
+Versión generalizada y complementaria del flujo anterior: qué contiene cada componente y cómo funciona el ciclo de verificación y reintento.
+
+```text
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 1. SOLICITUD DEL USUARIO                                                 │
+│ Objetivo, funcionalidad, error o tarea de ingeniería recibida            │
+└──────────────────────────────────────────────────────────────────────────┘
+                                      ↓
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 2. INSTRUCCIONES DEL PROYECTO   (reglas persistentes del repositorio)    │
+│ • Estándares de codificación     • Requisitos de arquitectura            │
+│ • Expectativas de prueba         • Restricciones de seguridad            │
+│ • Criterios de finalización                                              │
+└──────────────────────────────────────────────────────────────────────────┘
+                                      ↓
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 3. CONTEXTO DEL REPOSITORIO   (el agente recopila información de)        │
+│ • Archivos fuente    • Pruebas          • Documentación                  │
+│ • Configuración      • Historial de Git • Memoria del proyecto           │
+└──────────────────────────────────────────────────────────────────────────┘
+                                      ↓
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 4. PLANIFICACIÓN   (el agente decide)                                    │
+│ • Qué archivos inspeccionar      • Qué archivos modificar                │
+│ • Qué comandos ejecutar          • Qué pruebas añadir                    │
+│ • Cómo verificar el resultado                                            │
+└──────────────────────────────────────────────────────────────────────────┘
+                                      ↓
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 5. SELECCIÓN DE HERRAMIENTAS                                             │
+│ • Búsqueda, lectura y edición de archivos   • Comandos de shell          │
+│ • Git     • Herramientas de prueba     • Acceso web   • Servidores MCP   │
+└──────────────────────────────────────────────────────────────────────────┘
+                                      ↓
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 6. EJECUCIÓN                                                             │
+│ Edita archivos, ejecuta comandos y realiza la tarea solicitada           │
+└──────────────────────────────────────────────────────────────────────────┘
+                                      ↓
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 7. VERIFICACIÓN                                                          │
+│ $ npm test     $ npm run lint     $ npm run build     $ git diff         │
+└──────────────────────────────────────────────────────────────────────────┘
+                                 ↓ si falla
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 8. REFLEXIÓN Y REINTENTO   (solo si la verificación falla)               │
+│ 1. Lee el error          2. Identifica la causa probable                 │
+│ 3. Revisa la implementación                                              │
+│ 4. Vuelve a ejecutar la verificación                                     │
+│ ↺ regresa a la etapa 7 hasta que pase                                    │
+└──────────────────────────────────────────────────────────────────────────┘
+                                ↓ cuando pasa
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 9. RESPUESTA FINAL   (el agente resume)                                  │
+│ • Trabajo terminado      • Archivos cambiados   • Comandos ejecutados    │
+│ • Pruebas realizadas     • Riesgos restantes                             │
+└──────────────────────────────────────────────────────────────────────────┘
+```
