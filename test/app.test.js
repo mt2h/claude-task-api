@@ -40,6 +40,89 @@ describe("Task API", () => {
     });
   });
 
+  describe("POST /tasks validation", () => {
+    test("trims the surrounding whitespace of the title", async () => {
+      const response = await request(app).post("/tasks").send({
+        title: "  Padded title  ",
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(response.body.title).toBe("Padded title");
+    });
+
+    test("accepts a title with the maximum allowed length", async () => {
+      const title = "a".repeat(200);
+
+      const response = await request(app).post("/tasks").send({ title });
+
+      expect(response.statusCode).toBe(201);
+      expect(response.body.title).toBe(title);
+    });
+
+    test("returns 400 when the request has no body", async () => {
+      const response = await request(app).post("/tasks");
+
+      expect(response.statusCode).toBe(400);
+      expect(response.body).toEqual({
+        error: "A task title is required",
+      });
+    });
+
+    test.each([
+      ["a missing field", {}],
+      ["an empty string", { title: "" }],
+      ["only whitespace", { title: "   " }],
+      ["null", { title: null }],
+      ["a number", { title: 42 }],
+      ["a boolean", { title: true }],
+      ["an array", { title: ["task"] }],
+      ["an object", { title: { text: "task" } }],
+    ])("returns 400 when the title is %s", async (_description, body) => {
+      const response = await request(app).post("/tasks").send(body);
+
+      expect(response.statusCode).toBe(400);
+      expect(response.body).toEqual({
+        error: "A task title is required",
+      });
+    });
+
+    test("returns 400 when the title exceeds the maximum length", async () => {
+      const response = await request(app)
+        .post("/tasks")
+        .send({ title: "a".repeat(201) });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.body).toEqual({
+        error: "The task title must be at most 200 characters",
+      });
+    });
+
+    test("returns 400 as JSON when the body is not valid JSON", async () => {
+      const response = await request(app)
+        .post("/tasks")
+        .set("Content-Type", "application/json")
+        .send('{"title": ');
+
+      expect(response.statusCode).toBe(400);
+      expect(response.type).toBe("application/json");
+      expect(response.body).toEqual({
+        error: "The request body must be valid JSON",
+      });
+    });
+
+    test("does not create a task when the request is rejected", async () => {
+      const before = await request(app).get("/tasks/count");
+
+      await request(app).post("/tasks").send({ title: "   " });
+      await request(app)
+        .post("/tasks")
+        .send({ title: "a".repeat(201) });
+      const after = await request(app).get("/tasks/count");
+
+      expect(after.body).toEqual(before.body);
+    });
+  });
+
   describe("GET /tasks/count", () => {
     test("returns the number of available tasks", async () => {
       const tasksResponse = await request(app).get("/tasks");

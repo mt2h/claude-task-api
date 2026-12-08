@@ -9,6 +9,8 @@ const {
   updateTaskCompleted,
 } = require("./task-service");
 
+const MAX_TITLE_LENGTH = 200;
+
 const app = express();
 
 app.use(express.json());
@@ -44,15 +46,24 @@ app.get("/tasks/:id", (request, response) => {
 });
 
 app.post("/tasks", (request, response) => {
-  const { title } = request.body;
+  const title =
+    request.body && typeof request.body.title === "string"
+      ? request.body.title.trim()
+      : "";
 
-  if (!title || typeof title !== "string") {
+  if (!title) {
     return response.status(400).json({
       error: "A task title is required",
     });
   }
 
-  const task = createTask(title.trim());
+  if (title.length > MAX_TITLE_LENGTH) {
+    return response.status(400).json({
+      error: `The task title must be at most ${MAX_TITLE_LENGTH} characters`,
+    });
+  }
+
+  const task = createTask(title);
 
   return response.status(201).json(task);
 });
@@ -87,6 +98,16 @@ app.delete("/tasks", (request, response) => {
   response.status(200).json({
     deleted: deleteAllTasks(),
   });
+});
+
+app.use((error, request, response, next) => {
+  if (error.type === "entity.parse.failed") {
+    return response.status(400).json({
+      error: "The request body must be valid JSON",
+    });
+  }
+
+  return next(error);
 });
 
 module.exports = app;
